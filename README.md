@@ -1,85 +1,72 @@
 # Bank Management System
 
-A Windows console application for maintaining bank client records, managing operator accounts, and performing basic balance operations. The project is implemented in C++ with model classes, static console screens, and local text-file persistence. It is an educational example, not production banking software.
+A Windows console application written in C++ to manage bank clients, operator accounts, access permissions, balance operations, and audit records using local text files.
 
-## Capabilities
+> Educational project for practicing C++ OOP and file handling. It is not production banking software and must not be used with real credentials or financial data.
 
-- Authenticate operators using a username and password, with up to three failed attempts per login screen.
-- List, add, find, update, and delete client records.
-- Deposit, withdraw, transfer between clients, and view client and total balances.
-- List, add, find, update, and delete operator accounts, and assign access flags.
-- Review successful-login and transfer records.
+## Features
 
-## Application Structure
+- Operator login with up to three attempts per login screen and a `CurrentUser` session.
+- Client listing, creation, search, update, and deletion through `clsBankClient` screens.
+- Deposits, withdrawals, client-to-client transfers, and total-balance reporting with `NumberToText()`.
+- Operator account management and configurable permission flags through `clsUser`.
+- Successful-login and successful-transfer history screens.
 
-`main.cpp` repeatedly displays `clsLoginScreen::ShowLoginScreen()`. A successful login opens `clsMainMenuScreen`; logging out clears the global `CurrentUser` in `clsGlobal.h`, and the outer loop presents the login screen again.
+## Architecture
 
-### Models and shared state
+`main.cpp` loops over `clsLoginScreen::ShowLoginScreen()`. A successful login enters `clsMainMenuScreen`; logout clears `CurrentUser` (declared in `clsGlobal.h`) so the loop returns to login.
 
-- `clsPerson` stores first name, last name, email, and phone, and provides setters/getters and `FullName()`.
-- `clsBankClient : clsPerson` stores account number, PIN, and a `float` balance. Its `Find()` overloads, `IsClientExist()`, `GetClientsList()`, `Save()`, and `Delete()` provide record access and persistence. `Deposit()`, `Withdraw()`, `Transfer()`, and `GetTotalBalances()` implement the balance operations. Transfer history is read through `GetTransferLoginRegistersList()`.
-- `clsUser : clsPerson` stores username, password, and an integer permission mask. `Find()`, `GetUsersList()`, `Save()`, and `Delete()` manage user records; `CheckAccessPermission()` evaluates an access flag. Login audit records are appended with `AddToLoginFile()` and read by `GetLoginRegistersList()`.
-- `clsGlobal.h` defines the process-wide `CurrentUser`, used by screens for identity and access checks.
+| Area | Main classes | Responsibility |
+| --- | --- | --- |
+| Models | `clsPerson`, `clsBankClient`, `clsUser` | Shared contact fields; client and operator records; persistence and domain operations. `clsBankClient` inherits from `clsPerson`, as does `clsUser`. |
+| Session and screens | `clsGlobal`, `clsScreen`, `clsLoginScreen`, `clsMainMenuScreen` | Current operator, common screen header/access check, authentication, and menu navigation. |
+| Client screens | `clsListClientsScreen`, `clsAddNewClientScreen`, `clsFindClientScreen`, `clsUpdateClientScreen`, `clsDeleteClientScreen` | Client lookup and maintenance. |
+| Transaction screens | `clsTransactionsScreen`, `clsDepositScreen`, `clsWithdrawScreen`, `clsTransferScreen`, `clsTotalBalancesScreen`, `clsTransferLogScreen` | Balance operations, totals, and transfer history. |
+| User and audit screens | `clsManageUsersScreen`, `clsListUsersScreen`, `clsAddNewUserScreen`, `clsFindUserScreen`, `clsUpdateUserScreen`, `clsDeleteUserScreen`, `clsLoginRegisterScreen` | Operator maintenance and successful-login history. |
+| Utilities | `clsDate`, `clsString`, `clsInputValidate`, `clsUtil` | Date/time, text parsing and transformations, console input checks, and helpers including `NumberToText()`. |
 
-### Screens and navigation
-
-`clsScreen` provides the shared header and `CheckAccessRight()` guard. `clsLoginScreen` authenticates and appends a login record after successful authentication. `clsMainMenuScreen` routes to client operations, transactions, user management, login history, or logout.
-
-Client screens are `clsListClientsScreen`, `clsAddNewClientScreen`, `clsDeleteClientScreen`, `clsUpdateClientScreen`, and `clsFindClientScreen`. `clsTransactionsScreen` opens `clsDepositScreen`, `clsWithdrawScreen`, `clsTotalBalancesScreen`, `clsTransferScreen`, and `clsTransferLogScreen`. `clsManageUsersScreen` opens `clsListUsersScreen`, `clsAddNewUserScreen`, `clsDeleteUserScreen`, `clsUpdateUserScreen`, and `clsFindUserScreen`. `clsLoginRegisterScreen` displays the successful-login audit list.
-
-### Supporting utilities
-
-- `clsDate` handles date conversion, calendar operations, and the system date/time used in audit records.
-- `clsString` provides string transformations, splitting, joining, and delimiter-based parsing.
-- `clsInputValidate` reads console strings and numeric values and checks numeric ranges and dates.
-- `clsUtil` contains random-value helpers, simple character-shift text encoding helpers, and `NumberToText()` for the total-balances display.
+`clsBankClient` exposes `Find()`, `IsClientExist()`, `GetClientsList()`, `Save()`, `Delete()`, `Deposit()`, `Withdraw()`, `Transfer()`, and `GetTotalBalances()`. `clsUser` provides corresponding find/list/save/delete operations, `CheckAccessPermission()`, and login-register accessors.
 
 ## Permissions
 
-`clsUser::enPermissions` assigns a distinct power-of-two value to each capability. Selected values are combined into the integer stored in `Users.txt`:
+`clsUser::enPermissions` uses distinct bit flags stored as an integer in `Users.txt`. A user may have multiple permissions combined; `CheckAccessPermission()` checks a requested flag with bitwise AND. `-1` is a special full-access value and `0` grants no listed permissions.
 
-| Flag | Value | Screen access |
+| Flag | Value | Scope |
 | --- | ---: | --- |
-| `pShowClientsList` | 1 | Client list |
-| `pAddNewClient` | 2 | Add client |
-| `pDeleteClient` | 4 | Delete client |
-| `pUpdateClient` | 8 | Update client |
-| `pFindClient` | 16 | Find client |
-| `pTransactions` | 32 | Transactions submenu and its operations, including transfer history |
+| `pShowClientsList` | 1 | List clients |
+| `pAddNewClient` | 2 | Add a client |
+| `pDeleteClient` | 4 | Delete a client |
+| `pUpdateClient` | 8 | Update a client |
+| `pFindClient` | 16 | Find a client |
+| `pTransactions` | 32 | Transactions submenu and its operations |
 | `pManageUsers` | 64 | User-management submenu |
-| `eAll` | -1 | Full access (special sentinel) |
+| `eAll` | -1 | Full access |
 
-For example, list plus find plus transactions is `1 + 16 + 32 = 49`. `CheckAccessPermission()` checks a requested flag with a bitwise AND; `-1` is handled separately as full access. The add/update user screens prompt for each flag and use `-1` for full access.
+Example: `1 + 16 + 32 = 49` grants client listing, client search, and transactions.
 
-The guards are applied at the individual client screens and at the transactions and user-management submenu entry points. In the current implementation, login-register viewing and the individual user CRUD screens do not each perform their own permission check; user CRUD is normally reached through the guarded user-management menu. Treat this as application-level menu control, not a hardened security boundary.
+**Access-control note:** Client screens check their respective flags; the transactions and user-management screens check permission at their submenu entry points. The login-register screen and individual user CRUD screens do not each perform a separate check. This is menu-level access control, not a security boundary.
 
-## Local Data and Persistence
+## Data Files
 
-The application opens data files by relative path in its **current working directory**. Run it from the project directory, or ensure the data files are present in the working directory. Records use the literal delimiter `#//#`, one record per line. There is no database, encryption, or separate deposit/withdraw transaction ledger.
+Records use `#//#` as a delimiter, one record per line. Files are opened relative to the process working directory. New client/user records and audit entries append; client/user updates rewrite the relevant file. Deletion rewrites the file without the selected record. There is no database or separate deposit/withdraw ledger, and transfers are not an atomic database transaction.
 
-| File | Serialized fields | Behavior |
+| File | Fields, in stored order | Purpose |
 | --- | --- | --- |
-| `Clients.txt` | First name, last name, email, phone, account number, PIN, balance | Client records. New records append; updates rewrite the file; deletion rewrites it without the selected record. |
-| `Users.txt` | First name, last name, email, phone, username, password, permissions integer | Operator records. New records append; updates rewrite the file; deletion rewrites it without the selected record. |
-| `LoginRegister.txt` | Local date/time, username, password, permissions integer | Successful logins append a record; the login-register screen reads the records. Failed login attempts are not logged. |
-| `TransferLog.txt` | Source account, destination account, amount, source balance after transfer, destination balance after transfer, local date/time, operator username | Successful transfers append a record. Deposits and withdrawals do not create entries in this log. |
+| `Clients.txt` | First name, last name, email, phone, account number, PIN, balance | Client records and balances. |
+| `Users.txt` | First name, last name, email, phone, username, password, permissions integer | Operator records and access flags. |
+| `LoginRegister.txt` | Local date/time, username, password, permissions integer | Successful login audit. Failed attempts are not logged. |
+| `TransferLog.txt` | Source account, destination account, amount, source balance after transfer, destination balance after transfer, local date/time, operator username | Successful transfer audit. |
 
-Updates and deletes load records into memory and rewrite the corresponding file. These simple file operations are not transactional, and the transfer operation is not an atomic database transaction.
-
-### Sensitive local files
-
-The included local data and logs contain personal details and plaintext credentials. They are ignored by Git so they are not published with the source. Keep them private, do not use real credentials, and do not commit them. To start with clean application data, create empty `Clients.txt`, `Users.txt`, `LoginRegister.txt`, and `TransferLog.txt` files in the working directory, then add an initial operator record to `Users.txt` using the field order above and a permissions value of `-1`. Passwords and client PINs are stored and displayed as plaintext; the login audit also records the password. This implementation is not suitable for real accounts or sensitive financial data.
+The included text data and logs contain personal details and plaintext credentials. The four files above are ignored by Git; keep them private and do not commit them. Passwords and PINs are stored and displayed as plaintext, and the login audit stores passwords. Use only disposable sample data. To start with clean files, create empty copies of all four data files in the application's working directory and add an operator record to `Users.txt` with permissions `-1`.
 
 ## Build and Run (Windows)
 
-The project has no third-party library dependencies. It uses standard C++ headers and Windows console commands (`cls` and `pause>0`), so run it in a Windows console. With MinGW-w64 installed, open a terminal in the project directory and run:
+Requires a Windows console and a C++11-compatible compiler such as MinGW-w64 or Visual Studio. The program uses Windows console commands (`cls` and `pause>0`). Run it with its data files in the process working directory.
 
 ```powershell
 g++ -std=c++11 main.cpp -o BankManagementSystem.exe
-BankManagementSystem.exe
+.\BankManagementSystem.exe
 ```
-
-Alternatively, open `main.cpp` in Visual Studio and build it as a console application. Ensure the runtime text files are in the process working directory.
 
 ## Author
 
