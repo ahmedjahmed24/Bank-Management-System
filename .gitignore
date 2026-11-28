@@ -1,0 +1,12 @@
+*.exe
+*.obj
+*.o
+*.pdb
+.vs/
+.vscode/
+
+# Local records contain personal data and plaintext credentials.
+Clients.txt
+Users.txt
+LoginRegister.txt
+TransferLog.txt
